@@ -1,0 +1,57 @@
+{
+  "uid": "smoke-test",
+  "title": "Smoke test (telemetrygen)",
+  "description": "Dane z testu dymnego: docker compose --profile smoke run --rm telemetrygen-metrics / telemetrygen-traces",
+  "tags": ["smoke-test", "opentelemetry"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Metryka gen (telemetrygen-metrics)",
+      "description": "Metryka wysłana przez telemetrygen: aplikacja -> Collector -> Prometheus",
+      "id": 1,
+      "gridPos": { "x": 0, "y": 0, "w": 18, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "gen{service_name=\"smoke-test\"}", "legendFormat": "gen" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "type": "stat",
+      "title": "Ostatnia wartość gen",
+      "id": 2,
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "last_over_time(gen{service_name=\"smoke-test\"}[1h])", "instant": true }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "displayName": "Ostatnia wartość gen", "noValue": "BRAK DANYCH - uruchom test" }, "overrides": [] },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": { "titleSize": 28, "valueSize": 64 },
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Trace'y smoke-test (telemetrygen-traces) - kliknij Trace ID",
+      "description": "Trace'y wysłane przez telemetrygen: aplikacja -> Collector -> Jaeger",
+      "id": 3,
+      "gridPos": { "x": 0, "y": 9, "w": 24, "h": 9 },
+      "datasource": { "type": "jaeger", "uid": "jaeger" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "jaeger", "uid": "jaeger" }, "queryType": "search", "service": "smoke-test", "limit": 20 }
+      ],
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "options": { "showHeader": true }
+    }
+  ]
+}

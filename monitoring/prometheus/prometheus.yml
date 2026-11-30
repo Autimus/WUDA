@@ -1,0 +1,26 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Metryki aplikacji NIE są scrape'owane - Collector wypycha je po OTLP
+# na http://prometheus:9090/api/v1/otlp (wymaga flagi --web.enable-otlp-receiver).
+otlp:
+  # Atrybuty Resource, które staną się etykietami KAŻDEJ metryki.
+  # service.name trafia też zawsze do etykiety "job".
+  # Pozostałe atrybuty są dostępne w metryce target_info.
+  # Uwaga na kardynalność - dodawajcie tylko to, po czym będziecie filtrować.
+  promote_resource_attributes:
+    - service.name
+    - service.version
+    - deployment.environment
+
+storage:
+  tsdb:
+    # Dane po OTLP mogą przychodzić lekko nie po kolei - pozwalamy na to.
+    out_of_order_time_window: 30m
+
+scrape_configs:
+  # Sam Prometheus - przydatne do sprawdzenia, że cokolwiek działa
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
