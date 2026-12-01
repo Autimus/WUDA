@@ -226,7 +226,7 @@ Puśćcie go i sprawdźcie, że dane widać w Prometheusie, Grafanie i Jaegerze.
    - jak uruchomić,
    - lista własnych metryk: nazwa, typ, co mierzy i po co,
    - zrzuty ekranu: dashboard pod ruchem, trace w Jaegerze (z waszym spanem), powiadomienie
-     z alertu.
+     z alertu. (Jeżeli to zrobicie oczywiście)
 
 
 ## Przydatne materiały
