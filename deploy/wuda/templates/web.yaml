@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wuda-web
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: wuda-web}
+  template:
+    metadata:
+      labels: {app: wuda-web}
+    spec:
+{{- with .Values.image.pullSecret }}
+      imagePullSecrets:
+        - name: {{ . | quote }}
+{{- end }}
+      containers:
+        - name: web
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: Always
+          ports:
+            - {name: http, containerPort: 8000}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              for attempt in $(seq 1 30); do
+                if python manage.py migrate --noinput; then
+                  exec gunicorn mysite.wsgi:application --bind 0.0.0.0:8000
+                fi
+                echo "Migration failed (attempt $attempt/30); retry in 2s"
+                sleep 2
+              done
+              exit 1
+          env:
+{{- range $name, $value := .Values.appEnv }}
+            - {name: {{ $name | quote }}, value: {{ $value | quote }}}
+{{- end }}
+            - {name: POSTGRES_HOST, value: wuda-db}
+            - {name: POSTGRES_PORT, value: "5432"}
+            - {name: POSTGRES_DB, value: {{ .Values.postgres.database | quote }}}
+            - {name: POSTGRES_USER, value: {{ .Values.postgres.user | quote }}}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret | quote }}
+                  key: POSTGRES_PASSWORD
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret | quote }}
+                  key: DJANGO_SECRET_KEY
+          readinessProbe:
+            httpGet:
+              path: /polls/
+              port: http
+              httpHeaders:
+                - {name: Host, value: localhost}
+            periodSeconds: 5

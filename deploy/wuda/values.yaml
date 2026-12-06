@@ -1,0 +1,15 @@
+image:
+  repository: ghcr.io/autimus/wuda
+  tag: "0ca1731"
+  pullSecret: ""
+
+appEnv:
+  DJANGO_DEBUG: "false"
+  DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1"
+
+existingSecret: wuda-secrets
+postgres:
+  image: postgres:16
+  database: wuda
+  user: wuda
+  size: 1Gi

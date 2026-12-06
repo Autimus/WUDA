@@ -1,0 +1,5 @@
+apiVersion: v2
+name: wuda
+description: Django polls and PostgreSQL on Kubernetes
+type: application
+version: 0.1.0
