@@ -1,0 +1,56 @@
+# Konfiguracja OpenTelemetry Collectora (punkt startowy)
+# Dokumentacja: https://opentelemetry.io/docs/collector/configuration/
+#
+# Przepływ danych:
+#   aplikacja --OTLP--> receivers -> processors -> exporters --OTLP--> Jaeger (trace'y)
+#                                                                --OTLP--> Prometheus (metryki)
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+  # TODO: dodajcie memory_limiter i przeczytajcie, dlaczego powinien być pierwszy w pipeline.
+
+exporters:
+  # Trace'y -> Jaeger (po OTLP, w sieci dockera)
+  otlp_grpc/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+  # Metryki -> Prometheus (wypychane po OTLP/HTTP, Prometheus ma włączony odbiornik OTLP).
+  # Exporter sam dokleja ścieżkę /v1/metrics -> http://prometheus:9090/api/v1/otlp/v1/metrics
+  # To, które atrybuty Resource staną się etykietami, ustawia się po stronie
+  # Prometheusa (prometheus.yml -> otlp.promote_resource_attributes).
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    tls:
+      insecure: true
+
+  # Wypisuje dane na konsolę Collectora: docker compose logs -f otel-collector
+  # Zmieńcie na "detailed", gdy chcecie zobaczyć pełną zawartość spanów/metryk.
+  debug:
+    verbosity: basic
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_grpc/jaeger, debug]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_http/prometheus, debug]
+    # TODO (opcjonalnie): pipeline "logs" - na razie logi zostają na stdout aplikacji.

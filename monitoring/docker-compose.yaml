@@ -1,0 +1,89 @@
+
+
+services:
+  otel-collector:
+    # Jeżeli to czytasz, to nie zmieniaj tagu
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC  (aplikacja -> Collector)
+      - "4318:4318"   # OTLP HTTP  (aplikacja -> Collector)
+      - "13133:13133" # health check Collectora: http://localhost:13133
+    depends_on:
+      - jaeger
+      - prometheus
+    networks: [monitoring]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-otlp-receiver   # przyjmuje metryki po OTLP na /api/v1/otlp
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks: [monitoring]
+    restart: unless-stopped
+
+  jaeger:
+    # Wersja przypięta: nowsze wersje (2.23+) nie mają API /api/services i /api/traces,
+    # z którego korzysta datasource Jaeger w Grafanie.
+    image: jaegertracing/jaeger:2.20.0
+    ports:
+      - "16686:16686" # UI
+    networks: [monitoring]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?ustaw GRAFANA_ADMIN_PASSWORD w pliku .env}
+    volumes:
+      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:ro
+      - ./grafana:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - jaeger
+    networks: [monitoring]
+    restart: unless-stopped
+
+  telemetrygen-traces:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:latest
+    profiles: [smoke]
+    command: ["traces", "--otlp-insecure", "--otlp-endpoint=otel-collector:4317",
+              "--service=smoke-test", "--traces=10"]
+    depends_on: [otel-collector]
+    networks: [monitoring]
+
+  telemetrygen-metrics:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:latest
+    profiles: [smoke]
+    command: ["metrics", "--otlp-insecure", "--otlp-endpoint=otel-collector:4317",
+              "--service=smoke-test", "--duration=30s"]
+    depends_on: [otel-collector]
+    networks: [monitoring]
+
+  # Opcja 1: tu serwisy aplikacji (db, django-web, nginx) i ustawcie:
+  #   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  #   OTEL_SERVICE_NAME: polls
+  # Opcja 2: aplikacja w klastrze k8s -> wysyła na <IP hosta>:4317.
+
+networks:
+  monitoring:
+    name: monitoring
+
+volumes:
+  prometheus_data:
+  grafana_data:

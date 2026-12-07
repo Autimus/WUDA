@@ -1,0 +1,11 @@
+# Każdy plik *.json z katalogu monitoring/grafana/ zostanie załadowany jako dashboard.
+# Swój dashboard wyeksportujcie z UI (Share -> Export -> JSON) i zapiszcie obok polls-dashboard.json.
+apiVersion: 1
+
+providers:
+  - name: polls
+    folder: Polls
+    type: file
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards
